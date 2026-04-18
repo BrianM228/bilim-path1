@@ -1,0 +1,87 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function getUserData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
+
+    function getRole(userId) {
+      return getUserData(userId).role;
+    }
+
+    function isTeacher() {
+      return isSignedIn() && getRole(request.auth.uid) == 'teacher';
+    }
+
+    function isParentOf(studentId) {
+      return isSignedIn() && getRole(request.auth.uid) == 'parent' && getUserData(request.auth.uid).childId == getUserData(studentId).get('login', '');
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // --- Collections ---
+
+    // Users
+    match /users/{userId} {
+      allow read: if isSignedIn(); // Simplified for MVP search, but in prod should be more restricted
+      // Allow creation on signup
+      allow create: if isOwner(userId) 
+                    && request.resource.data.keys().hasAll(['userId', 'role', 'name'])
+                    && request.resource.data.role in ['student', 'teacher', 'parent'];
+      // Allow updates to some fields but not role
+      allow update: if isOwner(userId) 
+                    && request.resource.data.role == resource.data.role
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'email', 'childId', 'schoolId', 'schoolName']);
+    }
+
+    // Student Stats
+    match /users/{userId}/stats/main {
+      allow read: if isOwner(userId) || isTeacher() || isParentOf(userId);
+      allow create: if isOwner(userId) || isTeacher(); 
+      allow update: if isTeacher(); 
+    }
+
+    // Grades
+    match /users/{userId}/grades/{gradeId} {
+      allow read: if isOwner(userId) || isTeacher() || isParentOf(userId);
+      allow create: if isTeacher() && isValidId(gradeId);
+      allow update, delete: if isTeacher();
+    }
+
+    // Reviews
+    match /reviews/{reviewId} {
+      function isValidReview(data) {
+        return data.authorId == request.auth.uid 
+               && data.comment is string && data.comment.size() <= 5000
+               && data.rating >= 1 && data.rating <= 5;
+      }
+
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(reviewId) && isValidReview(request.resource.data);
+      allow delete, update: if isSignedIn() && resource.data.authorId == request.auth.uid;
+    }
+
+    // Quests
+    match /users/{userId}/quests/{questId} {
+      allow read: if isOwner(userId) || isTeacher() || isParentOf(userId);
+      allow create, update: if isOwner(userId) || isTeacher();
+      allow delete: if isTeacher();
+    }
+  }
+}

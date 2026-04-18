@@ -1,0 +1,81 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile containing role and basic info",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["student", "teacher", "parent"] },
+        "email": { "type": "string", "format": "email" },
+        "schoolId": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "childId": { "type": "string", "description": "Used only for parents" }
+      },
+      "required": ["userId", "role"]
+    },
+    "StudentStats": {
+      "title": "Student Stats",
+      "description": "Educational statistics for a student",
+      "type": "object",
+      "properties": {
+        "gpa": { "type": "number" },
+        "totalPoints": { "type": "number" },
+        "attendance": { "type": "number" },
+        "ortScore": { "type": "number" },
+        "class": { "type": "string" }
+      }
+    },
+    "Grade": {
+      "title": "Grade",
+      "description": "A single grade entry",
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string" },
+        "value": { "type": "number" },
+        "date": { "type": "string", "format": "date-time" },
+        "points": { "type": "number" },
+        "teacherId": { "type": "string" },
+        "teacherName": { "type": "string" }
+      },
+      "required": ["subject", "value", "date"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "A school or teacher review",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "targetId": { "type": "string" },
+        "targetType": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "comment": { "type": "string" },
+        "rating": { "type": "number" },
+        "date": { "type": "string" },
+        "isModerated": { "type": "boolean" },
+        "isToxic": { "type": "boolean" }
+      },
+      "required": ["authorId", "comment", "rating"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Global user profiles"
+    },
+    "/users/{userId}/stats/main": {
+      "schema": "StudentStats",
+      "description": "Detailed stats for students"
+    },
+    "/users/{userId}/grades/{gradeId}": {
+      "schema": "Grade",
+      "description": "Grades for a specific student"
+    },
+    "/reviews/{reviewId}": {
+      "schema": "Review",
+      "description": "Global reviews collection"
+    }
+  }
+}
